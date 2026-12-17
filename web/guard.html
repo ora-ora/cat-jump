@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#a8de8e">
+<title>猫猫守卫战 · 黎明之前与追铃赛</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=__BUILD__">
+</head>
+<body>
+<div id="app">
+  <canvas id="game" role="img" aria-label="游戏画面：小猫在草地上抓老鼠"></canvas>
+
+  <div id="hud" class="hidden tap3">
+    <div id="relayHud">
+      <div class="relay-board">
+        <strong id="relayPts">0 分</strong>
+        <span id="relayChain">连中 0</span>
+        <time id="relayTime">1:00</time>
+      </div>
+      <div id="relayTip"></div>
+    </div>
+    <div id="hudLeft">
+      <div id="scoreText" class="hud-pill" aria-label="得分" aria-live="off">0</div>
+      <div id="comboText" class="hidden"></div>
+      <div class="hud-row">
+        <div id="rankText" class="hud-pill small">排名：未上榜</div>
+        <div id="dayText" class="hud-pill small day-pill" aria-live="off">☀️ 白天 2:00</div>
+      </div>
+      <div id="abilityBadge" class="hud-pill small ability-badge" role="button" tabindex="0" aria-label="查看技能图鉴（暂停）"></div>
+    </div>
+    <div id="hudRight">
+      <button id="hudLbBtn" class="icon-btn lb-hud-btn" aria-label="排行榜">🏆<span>排行</span></button>
+      <button id="pauseBtn" class="icon-btn" aria-label="暂停">⏸</button>
+      <button id="muteBtn" class="icon-btn" aria-label="静音切换">🔊</button>
+    </div>
+  </div>
+
+  <div id="rankToast" aria-live="polite"></div>
+  <canvas id="miniMap" class="mini-map hidden" width="96" height="96" role="button" tabindex="0" aria-label="小地图（点击暂停并查看全图）"></canvas>
+
+  <div id="evoBanner" class="evo-banner hidden" aria-live="polite"></div>
+
+  <div id="startScreen" class="overlay">
+    <div id="buildTag" class="build-tag" aria-label="版本号"></div>
+    <div class="panel start-panel">
+      <h1>猫猫守卫战</h1>
+      <a class="garden-link" href="index.html">‹ 返回花园救援队</a>
+      <div class="mode-switch" role="group" aria-label="选择玩法">
+        <button id="guardMode" type="button" aria-pressed="true">黎明守卫</button>
+        <button id="relayMode" type="button" aria-pressed="false">追铃赛 <small>60 秒</small></button>
+      </div>
+      <div class="cat-intro">
+        <canvas id="skinPreview" class="skin-preview" width="160" height="150" aria-hidden="true"></canvas>
+        <div>
+          <div class="skin-name" id="skinName">橘子</div>
+          <div class="skin-desc" id="skinDesc">活力满满的橘猫</div>
+          <div class="skin-ability" id="skinAbility"></div>
+        </div>
+      </div>
+      <div class="section-title">选择你的小猫</div>
+      <div class="skin-grid" id="skinGrid" role="radiogroup" aria-label="选择小猫"></div>
+      <label class="nickname-label" for="nicknameInput">昵称</label>
+      <div class="nickname-row">
+        <input id="nicknameInput" type="text" maxlength="12" placeholder="给自己起个昵称吧" autocomplete="off">
+        <button id="diceBtn" class="dice-btn" type="button" aria-label="随机昵称"><span class="dice-face"><i></i><i></i><i></i><i></i><i></i></span></button>
+      </div>
+      <p class="nickname-hint hidden" id="nicknameHint">昵称包含不当词语，将使用默认昵称</p>
+      <div class="relay-rules">
+        <b>点铃冲刺，命中就能再冲</b>
+        <span>金铃 +1　限时紫铃 +3　每三连再加 5 分</span>
+        <span>最后 15 秒双倍得分 · 仅记本机成绩</span>
+      </div>
+      <button id="startBtn" class="btn-primary btn-wide">开始守卫 · 黎明之前 🐾</button>
+      <p id="relayBest"></p>
+      <button id="showLeaderboardBtnStart" class="btn-secondary">查看排行榜</button>
+      <p class="best">历史最高分：<span id="bestScoreStart">0</span></p>
+      <p class="hint" id="modeHint">拖动走位，轻点冲刺。键盘用 WASD 或方向键移动，空格冲刺。捡鱼升级，击败鼠王或撑过它出现后的 60 秒。</p>
+    </div>
+  </div>
+
+  <div id="pauseScreen" class="overlay hidden">
+    <div class="panel">
+      <h2>已暂停</h2>
+      <p class="relay-rules">点铃冲刺，命中立即回充。冲空或金铃到期会断连，每三连引爆一次声波。捡鱼自动升级，6 级觉醒。</p>
+      <button id="resumeBtn" class="btn-primary">继续</button>
+      <div class="pause-row">
+        <button id="pauseLbBtn" class="btn-secondary" type="button">🏆 排行榜</button>
+        <button id="pauseAbBtn" class="btn-secondary" type="button">📖 装备与觉醒</button>
+        <button id="pauseMapBtn" class="btn-secondary" type="button">🗺️ 全图</button>
+        <button id="pauseMuteBtn" class="btn-secondary" type="button">🔊 声音</button>
+      </div>
+      <p class="hint pause-tip">两指轻点屏幕暂停 · 切到后台会自动暂停</p>
+      <button id="endRunBtn" class="btn-secondary">结束本局</button>
+      <div class="audio-set" id="audioSet">
+        <label><input type="checkbox" id="bgmOn"> 🎵 音乐</label><input type="range" id="bgmVol" min="0" max="100" aria-label="音乐音量">
+        <label><input type="checkbox" id="sfxOn"> 🔔 音效</label><input type="range" id="sfxVol" min="0" max="100" aria-label="音效音量">
+      </div>
+      <div class="game-set" id="gameSet">
+        <label><input type="checkbox" id="shakeOn"> 📳 震动 / 屏幕抖动</label>
+        <label><input type="checkbox" id="reduceMotion"> 🐢 减少动效</label>
+        <label><input type="checkbox" id="cbMode"> 👁️ 色弱模式（金鼠加黑白虚线圈）</label>
+      </div>
+    </div>
+  </div>
+
+  <div id="relayResult" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="relayTitle">
+    <div class="panel">
+      <div class="race-label">追铃赛 · 60 秒</div>
+      <h2 id="relayTitle">时间到！</h2>
+      <div class="race-score"><strong id="raceScore">0</strong> 分</div>
+      <p id="raceBest"></p>
+      <div class="race-stats">
+        <div>金铃<b id="raceGold">0</b></div>
+        <div>紫铃<b id="raceViolet">0</b></div>
+        <div>最长连中<b id="raceChain">0</b></div>
+        <div>三连爆发<b id="raceBursts">0</b></div>
+      </div>
+      <p id="raceRecap"></p>
+      <button id="raceAgain" class="btn-primary btn-wide">再追一局</button>
+      <button id="raceHome" class="btn-secondary">返回选猫</button>
+    </div>
+  </div>
+
+  <div id="confirmEndScreen" class="overlay hidden">
+    <div class="panel">
+      <h2>确定结束本局吗？</h2>
+      <p class="hint">本局数据会被冻结并自动结算，游戏不会自动结束，误触可以取消。</p>
+      <button id="confirmEndYesBtn" class="btn-primary">结束本局</button>
+      <button id="confirmEndNoBtn" class="btn-secondary">继续游戏</button>
+    </div>
+  </div>
+
+  <div id="resultScreen" class="overlay hidden">
+    <div class="panel">
+      <h2>本局结算</h2>
+      <div class="result-stats">
+        <div>本局得分<span id="resultScore">0</span></div>
+        <div>击杀老鼠<span id="resultCatches">0</span></div>
+        <div>游玩时长（秒）<span id="resultDuration">0</span></div>
+        <div>最高连击<span id="resultCombo">0</span></div>
+        <div>历史最高<span id="resultBest">0</span></div>
+      </div>
+      <div id="resultRankStatus" aria-live="polite">结算中…</div>
+      <div id="resultGap" class="result-gap hidden" aria-live="polite"></div>
+      <label class="nickname-label" for="nicknameInputResult">昵称（下一局生效）
+        <input id="nicknameInputResult" type="text" maxlength="12" autocomplete="off">
+      </label>
+      <p class="nickname-hint hidden" id="nicknameHintResult">昵称包含不当词语，将使用默认昵称</p>
+      <button id="restartBtn" class="btn-primary btn-wide btn-big">再来一局 🐾</button>
+      <div class="btn-row">
+        <button id="showLeaderboardBtnResult" class="btn-secondary">查看排行榜</button>
+      </div>
+      <button id="homeBtn" class="btn-secondary">返回首页</button>
+    </div>
+  </div>
+
+  <div id="mapScreen" class="overlay hidden" role="dialog" aria-modal="true" aria-label="全图">
+    <div class="panel map-panel">
+      <h2>🗺️ 全图</h2>
+      <p class="lb-sub">游戏已暂停 · 🟠 小猫 · 🟤 老鼠窝 · ✕ 已摧毁</p>
+      <canvas id="bigMap" class="big-map"></canvas>
+      <p class="hint" id="mapInfo"></p>
+      <button id="mapCloseBtn" class="btn-secondary">关闭并继续</button>
+    </div>
+  </div>
+
+  <div id="onboardScreen" class="overlay hidden" role="dialog" aria-modal="true" aria-label="新手引导">
+    <div class="panel onboard-panel">
+      <div class="ob-ic" aria-hidden="true"></div>
+      <h2 class="ob-t"></h2>
+      <p class="ob-d"></p>
+      <div class="ob-dots" aria-hidden="true"></div>
+      <button id="onboardNext" class="btn-primary btn-wide"></button>
+      <button id="onboardSkip" class="btn-secondary">跳过</button>
+    </div>
+  </div>
+
+  <div id="abilityScreen" class="overlay hidden">
+    <div class="panel ab-panel">
+      <h2>⏸ 技能图鉴</h2>
+      <p class="lb-sub">游戏已暂停 · 关闭后继续</p>
+      <div id="abTabs" class="ab-tabs" role="tablist"></div>
+      <div id="abStages" class="ab-stages"></div>
+      <button id="abilityCloseBtn" class="btn-secondary">关闭并继续</button>
+    </div>
+  </div>
+
+  <div id="leaderboardScreen" class="overlay hidden">
+    <div class="panel">
+      <h2>排行榜</h2>
+      <p class="lb-sub hidden" id="lbSub">游戏已暂停 · 每 5 秒自动刷新</p>
+      <div id="lbFilter" class="lb-filter" role="group" aria-label="按小猫筛选"></div>
+      <div id="leaderboardList" class="leaderboard-list"></div>
+      <button id="leaderboardCloseBtn" class="btn-secondary">关闭</button>
+    </div>
+  </div>
+</div>
+<script src="version.js?v=__BUILD__"></script>
+<script src="audio.js?v=__BUILD__"></script>
+<script src="art.js?v=__BUILD__"></script>
+<script src="anim.js?v=__BUILD__"></script>
+<script src="terrain.js?v=__BUILD__"></script>
+<script src="relay.js?v=__BUILD__"></script>
+<script src="guard.js?v=__BUILD__"></script>
+</body>
+</html>

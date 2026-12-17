@@ -133,6 +133,13 @@
     calico: { f: 300, type: "sawtooth", f2: 1200 }, blue: { f: 150, type: "sine", f2: 300, noise: 800, long: 1 }, siamese: { f: 784, type: "sine", f2: 0 }
   };
   var sfx = {
+    relay: function (streak, violet) {
+      if (!canPlay("relay", 4, 0.08)) return;
+      var t = now(), f = N([72, 76, 79][(streak - 1) % 3] + (violet ? 5 : 0));
+      tone(sfxBus, t, f, 0.25, "sine", 0.16);
+      tone(sfxBus, t, f * 2.01, 0.14, "sine", 0.06);
+      if (streak % 3 === 0) tone(sfxBus, t + 0.08, f * 1.5, 0.35, "triangle", 0.1);
+    },
     catch: function (type, beh) {
       if (!canPlay("catch", 4, 0.03)) return; var t = now(), B = sfxBus; duck(6, 0.08);
       var low = beh === "sleepy" ? 0.5 : 1;
