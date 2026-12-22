@@ -27,10 +27,10 @@ const cards=[
  ['shards','冰晶弹幕','雪球碎裂时向四面射出冰晶','每阶增加 4 枚冰晶','shards']
 ].map(([id,name,desc,extra,icon])=>({id,name,desc,extra,icon}));
 function create(skin='orange',seed=1){
- const p={x:0,y:0,a:-Math.PI/2,inv:0,running:false};
+ const p={x:0,y:0,a:-Math.PI/2,inv:0,running:false,vx:0,vy:0};
  const w={skin,seed:seed>>>0,p,time:0,stage:1,phase:'play',endless:false,score:0,kills:0,level:1,xp:0,
-   hp:6,max:6,boss:null,bosses:0,next:30,spawn:.65,serial:0,mobs:[],balls:[],shots:[],fx:[],events:[],
-   skills:Object.fromEntries(cards.map(q=>[q.id,0])),options:[],charge:.38,cool:0,rotation:0,sweep:0,
+   hp:6,max:6,boss:null,bosses:0,next:30,spawn:.65,serial:0,mobs:[],balls:[],shots:[],tracks:[],fx:[],events:[],
+   skills:Object.fromEntries(cards.map(q=>[q.id,0])),options:[],charge:.38,cool:0,roll:0,rotation:0,sweep:0,
    chain:0,best:0,chainTime:0,fullShots:0,shake:0,flash:0,notice:0,message:'',pulse:1.6,zap:0};
  for(let j=0;j<8;j++)spawn(w,'grey',point(p,j*tau/8,139+22*(j%3)));
  spawn(w,'gold',{x:22,y:-260});
@@ -60,7 +60,7 @@ function spawn(w,kind,q){
  const hp=king?65+lv*65:({grey:2,gold:3,armor:9})[kind]+Math.floor(lv*1.7);
  const m={...q,id:++w.serial,kind,hp,max:hp,r:king?34:kind==='armor'?22:15,
   speed:({grey:55,gold:102,armor:42,king:84})[kind]+Math.min(60,lv*9),a:0,
-  freeze:0,hit:0,spin:0,push:0,timer:king?1.35:1.4+rng(w)*2,state:'walk',flash:0};
+  vx:0,vy:0,freeze:0,hit:0,spin:0,push:0,timer:king?1.35:1.4+rng(w)*2,state:'walk',flash:0};
  w.mobs.push(m);
  return m;
 }
@@ -106,6 +106,46 @@ function burst(w,p,r,damage,freeze,color='#80faff'){
    hit(w,m,damage,'ice');
  }
 }
+// Velocities are in rink units per second. Only the outward normal rebounds.
+function wall(body,radius,restitution,grip){
+ const d=Math.hypot(body.x,body.y);
+ if(d<radius)return 0;
+ const nx=body.x/d,ny=body.y/d;
+ const vn=body.vx*nx+body.vy*ny;
+ limit(body,radius-.01);
+ if(vn<=0)return 0;
+ body.vx=grip*(body.vx-vn*nx)-restitution*vn*nx;
+ body.vy=grip*(body.vy-vn*ny)-restitution*vn*ny;
+ return vn;
+}
+function track(w,x,y,body,width){
+ if(Math.hypot(body.x-x,body.y-y)<.5)return;
+ w.tracks.push({x,y,tx:body.x,ty:body.y,width,time:w.time});
+}
+function skate(w,dx,dy,mag){
+ const p=w.p;
+ p.running=mag>.08;
+ if(p.running)p.a=Math.atan2(dy,dx);
+ const speed=p.running?(w.skin==='black'?230:194)/Math.max(1,mag):0;
+ const response=1-Math.exp(-dt*(p.running?13-3*w.charge:7.8));
+ p.vx+=(speed*dx-p.vx)*response;
+ p.vy+=(speed*dy-p.vy)*response;
+ if(Math.hypot(p.vx,p.vy)<1)p.vx=p.vy=0;
+ const x=p.x,y=p.y;
+ p.x+=p.vx*dt;p.y+=p.vy*dt;
+ const impact=wall(p,R-25,.15,.98);
+ track(w,x,y,p,13);
+ const slip=Math.hypot(speed*dx-p.vx,speed*dy-p.vy);
+ if(impact>90||slip>100&&Math.hypot(p.vx,p.vy)>45&&w.time>=(p.spray||0)){
+   fx(w,'spray',p,'#fff',.32,{a:Math.atan2(p.vy-speed*dy,p.vx-speed*dx),power:85});
+   p.spray=w.time+.085;
+ }
+ if(!w.cool){
+   const distance=Math.hypot(p.x-x,p.y-y);
+   w.roll+=distance/reach(w);
+   w.charge=Math.min(1,w.charge+distance/(w.skin==='white'?312:425));
+ }
+}
 function fire(w,a=w.p.a){
  if(w.phase!=='play'||w.cool>0)return false;
  w.p.a=a;
@@ -116,16 +156,21 @@ function fire(w,a=w.p.a){
  for(const offset of fork?[0,-.48,.48]:[0]){
    const mini=offset!==0;
    const radius=mini?r*.54:r;
-   w.balls.push({...limit({...originBall},R-radius),a:a+offset,r:radius,spin:0,life:2.6,
+   const speed=513+(full?82:0);
+   const vx=Math.cos(a+offset)*speed+w.p.vx*.18;
+   const vy=Math.sin(a+offset)*speed+w.p.vy*.18;
+   w.balls.push({...limit({...originBall},R-radius),a:Math.atan2(vy,vx),vx,vy,mass:(radius/25)**3,r:radius,spin:w.roll,life:2.6,
      damage:(3+Math.floor(w.charge*6)+w.skills.snow*2)*(mini?.6:1),full,mini,
      bounce:1+w.skills.bounce,seen:new Set(),rotated:new Set()});
  }
+ const recoil=12+44*w.charge;
+ w.p.vx-=Math.cos(a)*recoil;w.p.vy-=Math.sin(a)*recoil;
  if(full||w.skin==='black')w.sweep=.92;
  if(full){
    w.fullShots++;w.p.inv=Math.max(w.p.inv,.37);w.shake=4;
    burst(w,w.p,110,3,.5);w.events.push(['skill','white','fire',2]);
  }else w.events.push(['uni','wave']);
- w.charge=0;w.cool=.55;
+ w.charge=0;w.roll=0;w.cool=.55;
  return true;
 }
 function explode(w,b){
@@ -137,14 +182,19 @@ function explode(w,b){
 }
 function balls(w){
  for(const b of w.balls){
-   const speed=520+(b.full?82:0);
-   Object.assign(b,point(b,b.a,speed*dt));b.spin+=speed*dt/b.r;b.life-=dt;
-   if(dist(b,origin)>=R-b.r){
-     const normal=Math.atan2(b.y,b.x);
-     limit(b,R-b.r-1);
+   const drag=Math.exp(-dt*.14);
+   b.vx*=drag;b.vy*=drag;b.life-=dt;
+   const x=b.x,y=b.y;
+   b.x+=b.vx*dt;b.y+=b.vy*dt;
+   const impact=wall(b,R-b.r,.82,.97);
+   track(w,x,y,b,b.r*.95);
+   b.spin+=Math.hypot(b.x-x,b.y-y)/b.r;
+   if(impact){
+     const contact=point(origin,angle(origin,b),R);
+     fx(w,'spray',contact,'#fff',.46,{a:angle(contact,origin),power:75+impact*.32});
      if(b.bounce<=0)b.life=0;
      else{
-       b.bounce--;b.a=2*normal+Math.PI-b.a;b.seen.clear();b.rotated.clear();
+       b.bounce--;b.seen.clear();b.rotated.clear();
        w.events.push(['uni','land']);
        burst(w,b,b.r+42,2+w.skills.bounce,.25,'#fff4bb');
      }
@@ -157,12 +207,22 @@ function balls(w){
        if(m===w.boss&&b.full&&!b.mini&&['aim','charge'].includes(m.state)){
          m.state='stun';m.timer=2;w.shake=8;w.score+=120;note(w,'破招！雪王眩晕，贴近追击');w.events.push(['evolve']);
        }else if(m!==w.boss)m.freeze=Math.max(m.freeze,b.full?1:.35);
+       // Exchange momentum along the line of contact. Heavy balls plough through.
+       const n=angle(b,m),nx=Math.cos(n),ny=Math.sin(n);
+       const mass=m===w.boss?3:m.kind==='armor'?.85:.32;
+       const closing=Math.max(0,(b.vx-m.vx)*nx+(b.vy-m.vy)*ny);
+       const impulse=.78*closing/(1/b.mass+1/mass);
+       b.vx-=nx*impulse/b.mass;b.vy-=ny*impulse/b.mass;
+       const kick=impulse/mass*(m===w.boss?.29:1);
+       m.vx+=nx*kick;m.vy+=ny*kick;
+       if(closing>90)fx(w,'spray',point(b,n,b.r),'#eaffff',.36,{a:n,power:closing*.38});
        hit(w,m,b.damage,'ball');
      }
      if(!b.rotated.has(m.id)&&orbit.some(p=>dist(p,m)<m.r+13)){
        b.rotated.add(m.id);hit(w,m,fused(w)?6:3,'blade');
      }
    }
+   b.a=Math.atan2(b.vy,b.vx);
    if(b.life<=0)explode(w,b);
  }
  w.balls=w.balls.filter(b=>b.life>0);
@@ -199,7 +259,8 @@ function attack(w){
    if(!w.cool&&m.push<=0&&dist(front,m)<m.r+reach(w)){
      m.push=.33;
      if(m!==w.boss){
-       Object.assign(m,limit(point(m,angle(w.p,m),23)));
+       const n=angle(w.p,m),kick=105+Math.hypot(w.p.vx,w.p.vy)*.55;
+       m.vx+=kick*Math.cos(n);m.vy+=kick*Math.sin(n);
        m.freeze=.19;
      }
      hit(w,m,1+Math.floor(w.charge*2)+s.snow,'push');
@@ -217,7 +278,14 @@ function hurt(w,m){
  burst(w,w.p,86,2,1,'#ff9283');
 }
 function moveMouse(w,m){
- if(m.hp<=0||m.freeze>0)return;
+ if(m.hp<=0)return;
+ if(Math.hypot(m.vx,m.vy)>1){
+   m.x+=m.vx*dt;m.y+=m.vy*dt;
+   wall(m,R-m.r,.32,.94);
+   const drag=Math.exp(-dt*8);
+   m.vx*=drag;m.vy*=drag;
+ }
+ if(m.freeze>0)return;
  const king=m===w.boss;
  m.timer-=dt;
  if(king||m.kind==='gold'){
@@ -270,17 +338,11 @@ function step(w,input={}){
  w.p.inv=Math.max(0,w.p.inv-dt);w.sweep=Math.max(0,w.sweep-dt);
  w.rotation=(w.rotation+dt*(3.6+.9*w.skills.spin+(w.sweep?2:0)))%tau;
  w.cool=Math.max(0,w.cool-dt);
+ while(w.tracks.length&&w.time-w.tracks[0].time>.55)w.tracks.shift();
  w.fx=w.fx.filter(f=>(f.left-=dt)>0);
  if((w.chainTime-=dt)<=0)w.chain=0;
  const dx=input.x||0,dy=input.y||0,mag=Math.hypot(dx,dy),p=w.p;
- p.running=mag>.08;
- if(p.running){
-   p.a=Math.atan2(dy,dx);
-   const q=limit(point(p,p.a,(w.skin==='black'?230:194)*dt*Math.min(1,mag)),R-25);
-   const d=dist(p,q);
-   if(!w.cool)w.charge=Math.min(1,w.charge+d/(w.skin==='white'?312:425));
-   Object.assign(p,q);
- }
+ skate(w,dx,dy,mag);
  if(input.fire)fire(w,input.aim??p.a);
  if(!w.boss&&w.time>=w.next){
    w.boss=spawn(w,'king',point(origin,p.x||p.y?angle(p,origin):-Math.PI/2,R-40));

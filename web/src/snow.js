@@ -22,7 +22,7 @@ function blade(c,x,y,r,a,hot=false){
  }
  oval(c,0,0,6,6,gold,ink,1.5);oval(c,0,0,2.5,2.5,ink);c.restore();
 }
-function ball(c,x,y,r,t,full){
+function ball(c,x,y,r,t,full,direction){
  c.save();c.translate(x,y);
  oval(c,0,r*.74,r*.96,r*.35,'#36548637');
  if(full){
@@ -34,6 +34,19 @@ function ball(c,x,y,r,t,full){
  const g=c.createRadialGradient(-r*.35,-r*.48,1,0,0,r);
  g.addColorStop(0,'#fff');g.addColorStop(.66,'#e4fbff');g.addColorStop(1,'#70caff');
  oval(c,0,0,r,r,g,'#346daa',2.5);
+ if(direction!==undefined){
+   // Orthographic projection of two snowflakes on opposite sides of the sphere.
+   c.rotate(direction);
+   const depth=Math.cos(t);
+   c.save();c.translate(r*.77*Math.sin(t)*Math.sign(depth),0);
+   c.scale(Math.max(.02,Math.abs(depth)),1);
+   flake(c,0,0,r*.47,'#6bc0ea');c.restore();
+   for(let j=0;j<12;j++){
+     const a=t+j*2.4,z=Math.cos(a),y=.81*Math.sin(j*1.7);
+     if(z>0)oval(c,r*Math.sqrt(.92-y*y)*Math.sin(a),r*y,r*.058*z,r*.054,'#699dcc66');
+   }
+   c.restore();return;
+ }
  c.rotate(t);flake(c,0,0,r*.57,'#6bc0ea');
  for(let j=0;j<7;j++)oval(c,r*.78*Math.cos(j*2.7),r*.74*Math.sin(j*2.7),r*.075,r*.06,'#ffffffde');
  c.restore();
@@ -115,6 +128,12 @@ function arena(c,art,ui,W,V){
  c.fillStyle='#c7ecff';c.fillRect(0,0,W,V);
  c.save();c.translate(ox+w.shake*Math.cos(t*171),oy+w.shake*Math.sin(t*140));c.scale(k,k);
  c.drawImage(art.rink,-800,-800);
+ c.save();c.lineCap='round';
+ for(const h of w.tracks){
+   c.globalAlpha=.31*(1-(t-h.time)/.55);
+   path(c,[[h.x,h.y],[h.tx,h.ty]],null,h.width===13?'#518ebe':'#ffffff',h.width);
+ }
+ c.restore();
  for(const m of w.mobs){
    if(m.state!=='aim')continue;
    const q=R.point(m,m.a,m===w.boss?570:182);
@@ -132,12 +151,12 @@ function arena(c,art,ui,W,V){
    path(c,[[q.x,q.y],[tip.x,tip.y]],null,heavy?gold:white,4);
    c.save();c.translate(tip.x,tip.y);c.rotate(a);path(c,[[-8,-10],[5,0],[-8,10]],null,ink,6);
    path(c,[[-8,-10],[5,0],[-8,10]],null,heavy?gold:white,3);c.restore();
-   ball(c,q.x,q.y,R.reach(w),ui.roll,heavy);
+   ball(c,q.x,q.y,R.reach(w),w.roll,heavy,p.a);
  }
  for(const b of w.balls){
    const q=R.point(b,b.a,-b.r*1.9);
    path(c,[[b.x,b.y],[q.x,q.y]],null,'#fff9',b.r*1.25);
-   ball(c,b.x,b.y,b.r,b.spin,b.full);
+   ball(c,b.x,b.y,b.r,b.spin,b.full,b.a);
    for(const f of R.riders(w,b))blade(c,f.x,f.y,13,b.spin,true);
  }
  for(const f of w.shots)flake(c,f.x,f.y,9,blue);
@@ -150,6 +169,16 @@ function arena(c,art,ui,W,V){
  }
  for(const f of w.fx){
    const u=f.left/f.life; c.globalAlpha=Math.min(1,u*2);
+   if(f.type==='spray'){
+     const age=f.life-f.left;
+     for(let j=0;j<9;j++){
+       const v=f.power*(.52+.45*Math.sin(j*2.4));
+       const q=R.point(f,f.a+(j-4)*.31,v*age);
+       const height=age*(f.life-age)*(310+48*j);
+       oval(c,q.x,q.y,3*u,1.6*u,'#477aab66');
+       oval(c,q.x,q.y-height,2.2+1.6*u,2+u,f.color,'#84ceee',.7);
+     }
+   }
    if(f.type==='ring')oval(c,f.x,f.y,f.r*(1-u*u),f.r*(1-u*u),'#fff3',f.color,6*u);
    if(f.type==='arc')path(c,[[f.x,f.y],[(f.x+f.tx)*.5+15,(f.y+f.ty)*.5-12],[f.tx,f.ty]],null,blue,5);
    if(f.type==='cut')star(c,f.x,f.y,25*u,f.color,'#ff9221');

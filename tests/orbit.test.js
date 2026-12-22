@@ -17,7 +17,10 @@ test('Only movement charges the ball. A full shot sweeps, bounces and has a cool
   assert.equal(w.charge,charge);
   for (let i=0;i<90;i++) R.step(w,{x:1});
   assert.equal(w.charge,1);
+  const angle=w.roll;
+  assert.ok(angle>0);
   assert.ok(R.fire(w,0));
+  assert.equal(w.balls[0].spin,angle);
   assert.equal(R.fire(w,0),false);
   assert.equal(R.riders(w,w.balls[0]).length,2);
   for (let i=0;i<27;i++) R.step(w);
@@ -69,4 +72,45 @@ for (const [skin] of R.cats) test(skin+' can defeat two kings and continue witho
   assert.equal(w.phase,'play');
   assert.equal(w.hp,w.max);
   assert.deepEqual(w.skills,before);
+});
+
+test('Braking coasts a short distance and reversing does not instantly flip velocity', () => {
+  const w=empty();
+  for(let i=0;i<45;i++) R.step(w,{x:1});
+  const start=w.p.x;
+  R.step(w,{x:-1});
+  assert.ok(w.p.vx>0);
+  for(let i=0;i<60;i++) R.step(w);
+  assert.ok(w.p.x>start+5 && w.p.x<start+30);
+  assert.equal(w.p.vx,0);
+  assert.equal(w.tracks.length,0);
+});
+
+test('Glancing rebound preserves more tangential than normal speed', () => {
+  const w=empty();
+  R.fire(w,0);
+  const b=w.balls[0];
+  Object.assign(b,{x:R.R-b.r-2,y:0,vx:380,vy:240});
+  R.step(w);
+  assert.ok(b.vx<0 && b.vy>0);
+  assert.ok(-b.vx/380 < b.vy/240 && b.vy<240);
+  assert.ok(R.dist(R.origin,b)+b.r<=R.R);
+  assert.equal(b.bounce,0);
+  assert.ok(w.fx.some(f=>f.type==='spray'));
+});
+
+test('Armor slides on impact and heavy snowballs retain more speed', () => {
+  function impact(charge){
+    const w=empty();
+    w.charge=charge;
+    R.fire(w,0);
+    const b=w.balls[0],v=b.vx;
+    const m=R.spawn(w,'armor',{x:b.x+b.r+23,y:0});
+    m.hp=100;
+    const x=m.x;
+    R.step(w);
+    assert.ok(m.freeze>0 && m.x>x);
+    return b.vx/v;
+  }
+  assert.ok(impact(1)>impact(0));
 });

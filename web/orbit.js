@@ -5,7 +5,7 @@ const get=id=>document.getElementById(id);
 const canvas=get('game'),c=canvas.getContext('2d'),controls=get('controls'),art={};
 function read(key,fallback){try{return localStorage.getItem('snow.v1.'+key)||fallback}catch{return fallback}}
 function save(key,val){try{localStorage.setItem('snow.v1.'+key,String(val))}catch{}}
-const ui={scene:'menu',w:null,stick:null,skin:read('cat','orange'),t:0,roll:0,
+const ui={scene:'menu',w:null,stick:null,skin:read('cat','orange'),t:0,
  best:Number(read('best',0)),sound:A.settings.master,offline:!!window.CAT_BUILD?.offline};
 if(!R.cats.some(q=>q[0]===ui.skin))ui.skin='orange';
 const keys=new Set();
@@ -117,9 +117,9 @@ function tick(){
  const stick=ui.stick;
  const x=stick?.moved?stick.dx:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft');
  const y=stick?.moved?stick.dy:down('KeyS','ArrowDown')-down('KeyW','ArrowUp');
- const w=ui.w,last={x:w.p.x,y:w.p.y};
+ const w=ui.w;
  R.step(w,{x,y,fire:!!shot,aim:shot?.a});
- ui.roll+=R.dist(w.p,last)/R.reach(w);shot=null;
+ shot=null;
 }
 function frame(now){
  const delta=previous===undefined?0:Math.min(.1,(now-previous)/1000);previous=now;ui.t+=delta;
