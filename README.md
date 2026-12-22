@@ -1,3 +1,31 @@
+# 猫咪旋风 · 雪球大乱斗
+
+[开始游戏](https://cat.12121313.xyz/) · [GitHub Pages](https://ora-ora.github.io/cat-jump/)
+
+贴着鼠群绕弧线，让飞镖扫过敌人，同时把面前的雪球越推越大。满蓄时松手，飞镖圈向外扩张再收回，雪球带着另一组飞镖飞出去，撞墙还能反弹。遇到雪王可以留一颗满球，等红色冲锋线出现时迎面发射，把它撞晕。
+
+- 手机上拖动走位，松手沿移动方向发射。轻点目标也可以瞄准发射。
+- 电脑上用 WASD 或方向键移动，空格发射，鼠标点击瞄准发射。数字键 1、2、3 选升级，Esc 暂停。
+- 橘子多一枚飞镖，雪团更快蓄满雪球，煤球移动更快且小球也能触发回旋。
+- 飞镖阵和大雪球各升两次就能融合出暴雪轮，满球携带五枚飞镖。继续强化可以得到反转内圈或分裂雪球。
+- 击败两轮雪王即可结算，也能保留技能、回满生命进入无尽挑战。技能在本局生效，最高分保存在当前浏览器。
+
+首页「其他玩法」保留[猫咪无限进化](web/evolution.html)、[花园救援队](web/rescue.html)、[黎明守卫和追铃赛](web/guard.html)。
+
+## 开发与测试
+
+在项目根目录运行 `python3 -m http.server 8080 --directory web`，访问 [本地游戏](http://127.0.0.1:8080/)。战斗逻辑在 `web/src/rink.js`，绘制在 `web/src/snow.js`，输入和主循环在 `web/orbit.js`。
+
+```sh
+node --test tests/*.test.js
+node tools/orbit-sim.js
+python3 tools/offline.py --orbit cat-jump-orbit.html
+```
+
+离线单文件只打包雪球模式，首页可直接开启无尽挑战。
+
+---
+
 # 猫猫守卫战 · 花园救援队
 
 带队长出门接小猫。每趟可以接一只就走，也可以冒险带回三只。小猫到家后会轮流开火，帮你挡住偷家的棕鼠。接回六只，迎击鼠王。
@@ -6,7 +34,7 @@
 
 ## 试玩
 
-用浏览器打开 `web/index.html`。也可以在项目根目录运行下面的命令，访问 [本地游戏](http://127.0.0.1:8080/)。
+用浏览器打开 `web/rescue.html`。也可以在项目根目录运行下面的命令，访问 [本地游戏](http://127.0.0.1:8080/rescue.html)。
 
 ```sh
 python3 -m http.server 8080 --bind 127.0.0.1 --directory web
@@ -22,7 +50,7 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory web
 
 | 文件 | 职责 |
 | --- | --- |
-| web/index.html、web/game.js | 救援入口、触屏与键盘输入、声音、状态存储、固定步长主循环 |
+| web/rescue.html、web/game.js | 救援入口、触屏与键盘输入、声音、状态存储、固定步长主循环 |
 | web/src/rules.js | 队长、礼物、难度和基础数值 |
 | web/src/world.js | 可重放的战斗模拟、救援、掉队、升级、首领和结算 |
 | web/src/paint.js、web/src/garden.js | 通用绘画、地图、相机、角色动画与指引 |

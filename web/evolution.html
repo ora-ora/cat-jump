@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#10172f">
+<title>猫咪无限进化 · 月夜猎手</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;touch-action:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#10172f;font-family:system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+main{position:fixed;inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+canvas,#controls{position:absolute;display:block;inset:0;width:100%;height:100%}
+#controls{pointer-events:none}
+button{position:absolute;pointer-events:auto;background:transparent;border:0;padding:0;cursor:pointer;border-radius:14px}
+button:hover{background:#fff2}
+button:active{background:#73371321}
+button:focus-visible{outline:4px solid #1d65b3;outline-offset:2px}
+#loading{position:absolute;top:50%;left:50%;width:min(90vw,320px);padding:24px;text-align:center;border:3px solid #583e27;border-radius:23px;transform:translate(-50%,-50%);background:#fff9e4;color:#583e27;font-size:18px;font-weight:800}
+#announce{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+</head>
+<body>
+<main>
+  <canvas id="game" aria-label="点击扑击，按住蓄力再松开，捕猎进化。"></canvas>
+  <div id="controls"></div>
+  <div id="loading" role="status">正在唤醒小猫…</div>
+  <div id="announce" aria-live="polite"></div>
+</main>
+<script src="version.js?v=__BUILD__"></script>
+<script src="audio.js?v=__BUILD__"></script>
+<script src="src/paint.js?v=__BUILD__"></script>
+<script src="src/hunt.js?v=__BUILD__"></script>
+<script src="src/night.js?v=__BUILD__"></script>
+<script src="evolution.js?v=__BUILD__"></script>
+</body>
+</html>

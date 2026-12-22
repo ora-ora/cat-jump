@@ -34,9 +34,9 @@ jobs:
           SHA="${GITHUB_SHA::7}"
           VER="v$(TZ=Asia/Shanghai date '+%Y.%m.%d %H:%M')"
           printf 'window.CAT_BUILD = { version: "%s", sha: "%s" };\n' "$VER" "$SHA" > web/version.js
-          sed -i "s/__BUILD__/${SHA}/g" web/index.html web/guard.html
+          sed -i "s/__BUILD__/${SHA}/g" web/index.html web/guard.html web/evolution.html web/rescue.html
           cat web/version.js
-          grep -c "?v=${SHA}" web/index.html web/guard.html
+          grep -c "?v=${SHA}" web/index.html web/guard.html web/evolution.html web/rescue.html
 
       # Cloudflare Pages（meow.12121313.xyz 主站）；用同一份已注入版本号的 web/
       - name: Deploy to Cloudflare Pages

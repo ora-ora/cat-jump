@@ -1,4 +1,4 @@
-"""Bundle the rescue or guard client as a network-independent HTML file."""
+"""Bundle the evolution, rescue or guard client as a network-independent HTML file."""
 import base64
 import json
 import re
@@ -8,8 +8,8 @@ from argparse import ArgumentParser
 WEB = Path(__file__).resolve().parents[1] / 'web'
 
 
-def pack(guard=False):
-    entry = 'guard.html' if guard else 'index.html'
+def pack(guard=False, evolution=False, orbit=False):
+    entry = "guard.html" if guard else "evolution.html" if evolution else "index.html" if orbit else "rescue.html"
     html = (WEB / entry).read_text(encoding='utf-8')
     if guard:
         css = (WEB / 'style.css').read_text(encoding='utf-8')
@@ -46,9 +46,11 @@ def pack(guard=False):
 
 if __name__ == '__main__':
     parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--orbit",action="store_true")
+    parser.add_argument("--evolution", action="store_true")
     parser.add_argument('--guard', action='store_true', help='Build the survival + relay version')
     parser.add_argument('output', type=Path, nargs='?')
     args = parser.parse_args()
-    target = args.output or Path('cat-jump-guard.html' if args.guard else 'cat-jump-rescue.html')
-    target.write_text(pack(args.guard), encoding='utf-8')
+    target = args.output or Path("cat-jump-orbit.html" if args.orbit else 'cat-jump-guard.html' if args.guard else "cat-jump-evolution.html" if args.evolution else "cat-jump-rescue.html")
+    target.write_text(pack(args.guard, args.evolution, args.orbit), encoding='utf-8')
     print(target.resolve())
