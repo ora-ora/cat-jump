@@ -140,7 +140,20 @@ function arena(c,art,ui,W,V){
    path(c,[[m.x,m.y],[q.x,q.y]],null,'#f03d616d',m===w.boss?69:35);
    c.setLineDash([10,9]);path(c,[[m.x,m.y],[q.x,q.y]],null,'#fffbdb',4);c.setLineDash([]);
  }
- for(const m of w.mobs)drawMouse(c,art,w,m);
+ for(const m of w.tumbles){
+   const u=m.left/.26,h=m.kind==='armor'?48:36;
+   c.save();c.globalAlpha=Math.min(1,u*2);
+   oval(c,m.x,m.y,h*.46,h*.18,'#2b679e40');
+   c.translate(m.x,m.y-h*.43-86*u*(1-u));
+   c.rotate((1-u)*tau*(m.vx<0?-1:1));
+   sprite(c,art,'m_'+(m.kind==='armor'?'brown':m.kind)+'_side',0,h/2,h,m.vx<0);
+   c.restore();
+ }
+ for(const m of w.mobs){
+   if(m.vx*m.vx+m.vy*m.vy>12000)
+     path(c,[[m.x-m.vx*.12,m.y-m.vy*.12],[m.x,m.y]],null,'#ffffffaa',6);
+   drawMouse(c,art,w,m);
+ }
  const heavy=w.charge===1;
  const radius=83+109*Math.sin(Math.PI*w.sweep/.92);
  oval(c,p.x,p.y,radius,radius,w.sweep?'#fff29e42':'#fff2',w.sweep?'#ffed69':'#ffffffdc',3);

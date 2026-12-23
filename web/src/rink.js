@@ -29,7 +29,7 @@ const cards=[
 function create(skin='orange',seed=1){
  const p={x:0,y:0,a:-Math.PI/2,inv:0,running:false,vx:0,vy:0};
  const w={skin,seed:seed>>>0,p,time:0,stage:1,phase:'play',endless:false,score:0,kills:0,level:1,xp:0,
-   hp:6,max:6,boss:null,bosses:0,next:30,spawn:.65,serial:0,mobs:[],balls:[],shots:[],tracks:[],fx:[],events:[],
+   hp:6,max:6,boss:null,bosses:0,next:30,spawn:.65,serial:0,mobs:[],tumbles:[],balls:[],shots:[],tracks:[],fx:[],events:[],
    skills:Object.fromEntries(cards.map(q=>[q.id,0])),auto:true,options:[],upgradeUntil:0,charge:.38,cool:0,roll:0,rotation:0,sweep:0,
    chain:0,best:0,chainTime:0,fullShots:0,shake:0,flash:0,notice:0,message:'',pulse:1.6,zap:0};
  for(let j=0;j<8;j++)spawn(w,'grey',point(p,j*tau/8,139+22*(j%3)));
@@ -98,10 +98,54 @@ function hit(w,m,dmg,source){
    w.events.push(['evolve']);note(w,'击退雪王！回复 2 颗心');
  }
 }
+// External impulses are independent of walking, so a frozen mouse can still slide.
+function massOf(m){
+ return m.kind==='king'?3:m.kind==='armor'?.85:.32;
+}
+function launch(m,a,speed){
+ const v=speed*Math.sqrt(.32/massOf(m));
+ m.vx+=Math.cos(a)*v;m.vy+=Math.sin(a)*v;
+ const scale=580/Math.hypot(m.vx,m.vy);
+ if(scale<1){m.vx*=scale;m.vy*=scale;}
+}
+function impact(w,m,speed){
+ if(speed<180||m.hit>0||m.hp<=0)return;
+ m.hit=.21;
+ fx(w,'cut',m,'#ffdc72',.14);
+ if(m!==w.boss){
+   m.freeze=Math.max(m.freeze,.14);
+   hit(w,m,speed>320?2:1,'impact');
+ }
+}
+// Sweep along X on a separate list to keep combat targeting order deterministic.
+function collide(w){
+ const bodies=w.mobs.concat(w.tumbles).sort((a,b)=>a.x-b.x);
+ for(let i=0;i<bodies.length;i++){
+   const a=bodies[i];
+   for(let j=i+1;j<bodies.length;j++){
+     const b=bodies[j],dx=b.x-a.x;
+     if(dx>a.r+34)break;
+     const dy=b.y-a.y,r=a.r+b.r,d2=dx*dx+dy*dy;
+     if(d2>=r*r||a.hp<=0&&b.hp<=0)continue;
+     const d=Math.sqrt(d2),nx=d?dx/d:1,ny=d?dy/d:0;
+     const ia=1/massOf(a),ib=1/massOf(b);
+     const correction=(r-d)/(ia+ib);
+     a.x-=nx*correction*ia;a.y-=ny*correction*ia;
+     b.x+=nx*correction*ib;b.y+=ny*correction*ib;
+     const closing=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
+     if(closing<=0)continue;
+     const impulse=1.58*closing/(ia+ib);
+     a.vx-=nx*impulse*ia;a.vy-=ny*impulse*ia;
+     b.vx+=nx*impulse*ib;b.vy+=ny*impulse*ib;
+     impact(w,a,closing);impact(w,b,closing);
+   }
+ }
+}
 function burst(w,p,r,damage,freeze,color='#80faff'){
  fx(w,'ring',p,color,.42,{r});
  for(const m of w.mobs){
    if(m.hp<=0||dist(m,p)>r+m.r)continue;
+   launch(m,angle(p,m),(235+damage*21)*(1-.48*Math.min(1,dist(m,p)/r)));
    if(m!==w.boss)m.freeze=Math.max(m.freeze,freeze);
    hit(w,m,damage,'ice');
  }
@@ -209,7 +253,7 @@ function balls(w){
        }else if(m!==w.boss)m.freeze=Math.max(m.freeze,b.full?1:.35);
        // Exchange momentum along the line of contact. Heavy balls plough through.
        const n=angle(b,m),nx=Math.cos(n),ny=Math.sin(n);
-       const mass=m===w.boss?3:m.kind==='armor'?.85:.32;
+       const mass=massOf(m);
        const closing=Math.max(0,(b.vx-m.vx)*nx+(b.vy-m.vy)*ny);
        const impulse=.78*closing/(1/b.mass+1/mass);
        b.vx-=nx*impulse/b.mass;b.vy-=ny*impulse/b.mass;
@@ -219,6 +263,7 @@ function balls(w){
        hit(w,m,b.damage,'ball');
      }
      if(!b.rotated.has(m.id)&&orbit.some(p=>dist(p,m)<m.r+13)){
+       if(m.hp>0)launch(m,angle(b,m)+.84,255);
        b.rotated.add(m.id);hit(w,m,fused(w)?6:3,'blade');
      }
    }
@@ -229,7 +274,7 @@ function balls(w){
  for(const s of w.shots){
    s.life-=dt;Object.assign(s,point(s,s.a,395*dt));
    for(const m of w.mobs)if(m.hp>0&&dist(m,s)<m.r+7){
-     hit(w,m,4,'ice');s.life=0;break;
+     launch(m,s.a,220);hit(w,m,4,'ice');s.life=0;break;
    }
  }
  w.shots=w.shots.filter(s=>s.life>0);
@@ -240,7 +285,9 @@ function attack(w){
  for(const m of w.mobs){
    if(m.hp<=0)continue;
    m.spin-=dt;m.push-=dt;m.hit-=dt;m.flash-=dt;m.freeze-=dt;
-   if(m.spin<=0&&spots.some(p=>dist(p,m)<m.r+(p.inner?12:16))){
+   const blade=m.spin<=0&&spots.find(p=>dist(p,m)<m.r+(p.inner?12:16));
+   if(blade){
+     launch(m,angle(w.p,m)+(blade.inner?-1:1)*.97,210+30*s.spin+(w.sweep?125:0));
      m.spin=.19;
      hit(w,m,2+.65*s.spin+(w.sweep>0?2:0),'blade');
      fx(w,'cut',m,'#fff3ab',.15);
@@ -252,6 +299,8 @@ function attack(w){
          for(const q of w.mobs)if(!used.has(q)&&q.hp>0&&dist(from,q)<d){d=dist(from,q);next=q;}
          if(!next)break;
          used.add(next);fx(w,'arc',from,'#66edff',.22,{tx:next.x,ty:next.y});
+         launch(next,angle(from,next),135);
+         if(next!==w.boss)next.freeze=Math.max(next.freeze,.18);
          hit(w,next,2,'spark');from=next;
        }
      }
@@ -260,8 +309,8 @@ function attack(w){
      m.push=.33;
      if(m!==w.boss){
        const n=angle(w.p,m),kick=105+Math.hypot(w.p.vx,w.p.vy)*.55;
-       m.vx+=kick*Math.cos(n);m.vy+=kick*Math.sin(n);
-       m.freeze=.19;
+       launch(m,n,kick);
+       m.freeze=Math.max(m.freeze,.19);
      }
      hit(w,m,1+Math.floor(w.charge*2)+s.snow,'push');
    }
@@ -277,15 +326,19 @@ function hurt(w,m){
  w.chain=0;w.flash=.32;w.shake=7;w.events.push(['panic']);
  burst(w,w.p,86,2,1,'#ff9283');
 }
-function moveMouse(w,m){
- if(m.hp<=0)return;
+function slide(w,m){
  if(Math.hypot(m.vx,m.vy)>1){
    m.x+=m.vx*dt;m.y+=m.vy*dt;
-   wall(m,R-m.r,.32,.94);
-   const drag=Math.exp(-dt*8);
+   const speed=wall(m,R-m.r,.49,.94);
+   if(speed>180)fx(w,'spray',m,'#fff',.28,{a:angle(m,origin),power:speed*.5});
+   impact(w,m,speed);
+   const drag=Math.exp(-dt*(m.hp<=0?3:m.freeze>0?4.8:7));
    m.vx*=drag;m.vy*=drag;
  }
- if(m.freeze>0)return;
+}
+function moveMouse(w,m){
+ slide(w,m);
+ if(m.hp<=0||m.freeze>0)return;
  const king=m===w.boss;
  m.timer-=dt;
  if(king||m.kind==='gold'){
@@ -352,7 +405,15 @@ function step(w,input={}){
  }
  if((w.spawn-=dt)<=0&&w.mobs.length<78)spawnPack(w);
  attack(w);balls(w);
+ w.tumbles=w.tumbles.filter(m=>(m.left-=dt)>0);
+ for(const m of w.tumbles)slide(w,m);
  for(const m of w.mobs)moveMouse(w,m);
+ collide(w);
+ for(const m of w.mobs){
+   if(m.hp<=0&&m.kind!=='king'&&Math.hypot(m.vx,m.vy)>55){
+     m.left=.26;w.tumbles.push(m);
+   }
+ }
  w.mobs=w.mobs.filter(m=>m.hp>0);
  if(w.hp<=0){w.phase='lost';w.events.push(['endRun']);}
  else if(w.bosses>=2&&!w.endless)w.phase='won';

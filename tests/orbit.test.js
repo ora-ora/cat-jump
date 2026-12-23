@@ -150,3 +150,62 @@ test('Manual picks stay stable while moving and banking XP, then auto can take o
   assert.equal(w.level,3);
   assert.equal(w.xp,0);
 });
+
+test('Outer and inner blades throw in opposite directions', () => {
+  const w=empty();
+  w.skills.blade=3;
+  const inner=R.spawn(w,'grey',{x:48,y:0});
+  const outer=R.spawn(w,'grey',{x:83,y:0});
+  R.step(w);
+  assert.ok(inner.vy<0 && outer.vy>0);
+  assert.equal(w.tumbles.length,2);
+  for(let i=0;i<20;i++) R.step(w);
+  assert.equal(w.tumbles.length,0);
+  assert.equal(w.kills,2);
+});
+
+test('Ice ring pushes frozen mice radially, with less acceleration for armor', () => {
+  const w=empty();
+  w.skills.pulse=1;w.pulse=0;
+  const light=R.spawn(w,'grey',{x:130,y:0});
+  const heavy=R.spawn(w,'armor',{x:-130,y:0});
+  light.hp=20;
+  R.step(w);
+  assert.ok(light.x>130 && heavy.x< -130 && light.freeze>0);
+  assert.ok(light.vx>Math.abs(heavy.vx));
+});
+
+test('A defeated mouse transfers momentum to a second mouse without scoring twice', () => {
+  const w=empty();
+  const first=R.spawn(w,'grey',{x:180,y:0});
+  const second=R.spawn(w,'armor',{x:224,y:0});
+  w.shots.push({x:170,y:0,a:0,life:.5});
+  R.step(w);
+  assert.equal(first.hp,0);
+  assert.equal(w.tumbles.length,1);
+  R.step(w);
+  R.step(w);
+  assert.ok(second.vx>0);
+  assert.equal(second.hp,second.max-1);
+  assert.equal(w.kills,1);
+});
+
+test('A hard wall hit rebounds and a second contact during cooldown does no damage', () => {
+  const w=empty();
+  const m=R.spawn(w,'armor',{x:R.R-23,y:0});
+  m.vx=380;
+  R.step(w);
+  assert.ok(m.vx<0);
+  assert.equal(m.hp,m.max-2);
+  m.vx=380;
+  R.step(w);
+  assert.equal(m.hp,m.max-2);
+});
+
+test('Overlapping stationary mice separate without impact damage', () => {
+  const w=empty();
+  const pair=[0,1].map(()=>R.spawn(w,'grey',{x:160,y:0}));
+  R.step(w);
+  assert.ok(R.dist(...pair)>=30);
+  assert.ok(pair.every(m=>m.hp===m.max));
+});
