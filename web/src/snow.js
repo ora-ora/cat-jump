@@ -303,9 +303,12 @@ function draw(c,art,ui,W,V){
    for(let i=0;i<w.max;i++)heart(c,29+i*18,30,7,i<w.hp?'#ff657d':'#809aba',white);
    label(c,w.score+' 分',ww-76,30,16,white,103,null,800,'right');
    label(c,'Lv.'+w.level,44,54,15,gold);
-   box(c,74,48,ww-157,11,6,'#48729c');
+   const upgraded=w.time<w.upgradeUntil;
+   const bar=ww-268;
+   label(c,upgraded?'↑ '+w.upgrade:(w.auto?'自动升级':'手选升级'),ww-133,54,15,upgraded?gold:ice,107);
+   box(c,74,48,bar,11,6,'#48729c');
    const exp=Math.min(1,w.xp/R.need(w));
-   if(exp)box(c,74,48,(ww-157)*exp,11,6,ice);
+   if(exp)box(c,74,48,bar*exp,11,6,ice);
    badge('pause','暂停',ww-31,35,'pause');
    if(w.boss){
      box(c,ww/2-129,84,258,23,11,ink,white,1.5);
@@ -316,7 +319,16 @@ function draw(c,art,ui,W,V){
      box(c,ww/2-100,82,200,28,14,'#224574dd');
      label(c,(w.endless?'无尽':('第 '+w.stage+' / 2 轮'))+'   ·   雪王 '+seconds+' 秒',ww/2,96,15,white);
    }
-   if(w.chain>2)label(c,w.chain+' 连击',ww/2,132,21,gold,146,ink);
+   if(w.options.length){
+     const width=Math.min(119,(ww-18)/w.options.length);
+     for(const [i,q] of w.options.entries()){
+       const cx=ww/2+(i-(w.options.length-1)/2)*width;
+       box(c,cx-width/2+2,114,width-4,46,12,'#163761ee',gold,1.6);
+       label(c,(i+1)+' '+q.name+' '+(w.skills[q.id]+1),cx,128,15,gold,width-10);
+       label(c,q.desc,cx,147,12,white,width-12);
+       hit('pick'+i,q.name+' '+q.desc,cx-width/2+2,114,width-4,46);
+     }
+   }else if(w.chain>2)label(c,w.chain+' 连击',ww/2,132,21,gold,146,ink);
    const tip=w.notice>0?w.message:w.boss&&w.boss.state==='aim'?'迎着红线发射满球！':
      w.charge===1?(R.fused(w)?'暴雪轮就绪，松手出击':'松手发射！飞镖向外扫一圈'):
      w.time<8?'按住拖动推球，松手发射':'移动滚大雪球，满球能打断雪王';
@@ -344,7 +356,7 @@ function draw(c,art,ui,W,V){
        ['推球再松手','按住拖动控制方向，跑得越远雪球越大。'],
        ['用满球破招','看到红线，迎着雪王发射满球可撞晕它。'],
        ['融合成暴雪轮','飞镖阵和大雪球各升两次，满球带五枚镖。'],
-       ['两轮后可继续无尽','电脑用 WASD 或方向键移动，空格发射。']
+       ['升级不停战','默认自动强化，可在暂停菜单切换手选。']
      ];
      for(let j=0;j<tips.length;j++){
        label(c,tips[j][0],0,-138+j*61,17,blue);
@@ -355,26 +367,10 @@ function draw(c,art,ui,W,V){
      panel(350);label(c,'更多玩法',0,-134,24,ink);
      for(const [i,txt] of ['猫咪无限进化','花园救援队','黎明守卫与追铃赛','返回雪场'].entries())
        button(['hunt','rescue','guard','menu'][i],txt,0,-73+64*i,304,46,i===0);
-   }else if(phase==='draft'){
-     panel(446);label(c,'强化一项技能',0,-184,24,ink);
-     label(c,R.fused(w)?'暴雪轮已融合 · 满球携带五枚飞镖':'暴雪轮配方   飞镖阵 '+Math.min(2,w.skills.blade)+'/2   +   大雪球 '+Math.min(2,w.skills.snow)+'/2',0,-145,15,blue,326);
-     for(const [i,q] of w.options.entries()){
-       const yy=-122+100*i;
-       box(c,-159,yy,318,88,16,i===0?'#ffe7ab':i===1?'#c9f4ff':'#e8dcff',ink,1.8);
-       if(q.id==='blade')blade(c,-128,yy+40,20,ui.t);
-       else if(q.id==='snow')ball(c,-128,yy+40,18,0,false);
-       else if(['pulse','shards'].includes(q.icon))flake(c,-128,yy+40,19,blue);
-       else icon(c,q.icon,-128,yy+40,18,blue);
-       label(c,q.name+'  Lv.'+(w.skills[q.id]+1),-96,yy+21,17,ink,220,null,800,'left');
-       label(c,q.desc,-96,yy+46,14,ink,241,null,700,'left');
-       label(c,q.extra,-96,yy+67,13,blue,242,null,600,'left');
-       hit('pick'+i,q.name+' '+q.desc,-160,yy,320,90);
-     }
-     label(c,'点击选择或按 1 / 2 / 3',0,195,14,blue);
    }else if(phase==='pause'){
      panel(384);label(c,'暂停',0,-150,24,ink);
      label(c,'拖动走位，松手或按空格发射',0,-108,16,ink);
-     label(c,'满蓄雪球打断雪王，飞镖贴身追击',0,-78,15,blue);
+     button('upgrade',w.auto?'自动升级中 · 切换手选':'手选升级中 · 切换自动',0,-72,308,38);
      const build=R.cards.filter(q=>w.skills[q.id]).map(q=>q.name+w.skills[q.id]);
      label(c,build.slice(0,4).join('   ')||'暂未强化',0,-35,14,ink,310);
      label(c,build.slice(4).join('   '),0,-11,14,ink,310);

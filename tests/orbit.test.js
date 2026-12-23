@@ -52,10 +52,11 @@ test('A fully charged snowball interrupts a telegraphed rush', () => {
 
 test('Upgrades allow guaranteed fusion and five blades on the projectile', () => {
   const w = empty();
+  w.auto=false;
   for (const skill of ['blade','blade','snow','snow']) {
     w.xp=R.need(w);
     R.step(w);
-    assert.equal(w.phase,'draft');
+    assert.equal(w.phase,'play');
     assert.ok(R.choose(w,w.options.findIndex(c=>c.id===skill)));
   }
   assert.ok(R.fused(w));
@@ -113,4 +114,39 @@ test('Armor slides on impact and heavy snowballs retain more speed', () => {
     return b.vx/v;
   }
   assert.ok(impact(1)>impact(0));
+});
+
+test('Automatic upgrades keep movement and firing active through fusion', () => {
+  const w=empty();
+  w.xp=70;
+  for(let i=0;i<4;i++){
+    const x=w.p.x;
+    R.step(w,{x:1});
+    assert.ok(w.p.x>x);
+    assert.equal(w.phase,'play');
+    assert.equal(w.options.length,0);
+  }
+  assert.ok(R.fused(w));
+  R.step(w,{fire:true});
+  assert.equal(w.fullShots,1);
+});
+
+test('Manual picks stay stable while moving and banking XP, then auto can take over', () => {
+  const w=empty();
+  w.auto=false;
+  w.xp=21;
+  R.step(w);
+  const options=w.options;
+  for(let i=0;i<20;i++)R.step(w,{x:1,fire:i===1});
+  assert.ok(w.p.x>0 && w.balls.length);
+  assert.equal(w.options,options);
+  assert.ok(R.choose(w,1));
+  assert.equal(R.choose(w,1),false);
+  assert.equal(w.xp,14);
+  R.step(w);
+  assert.ok(w.options.length);
+  w.auto=true;
+  R.step(w);
+  assert.equal(w.level,3);
+  assert.equal(w.xp,0);
 });

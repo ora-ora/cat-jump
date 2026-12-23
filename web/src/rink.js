@@ -30,7 +30,7 @@ function create(skin='orange',seed=1){
  const p={x:0,y:0,a:-Math.PI/2,inv:0,running:false,vx:0,vy:0};
  const w={skin,seed:seed>>>0,p,time:0,stage:1,phase:'play',endless:false,score:0,kills:0,level:1,xp:0,
    hp:6,max:6,boss:null,bosses:0,next:30,spawn:.65,serial:0,mobs:[],balls:[],shots:[],tracks:[],fx:[],events:[],
-   skills:Object.fromEntries(cards.map(q=>[q.id,0])),options:[],charge:.38,cool:0,roll:0,rotation:0,sweep:0,
+   skills:Object.fromEntries(cards.map(q=>[q.id,0])),auto:true,options:[],upgradeUntil:0,charge:.38,cool:0,roll:0,rotation:0,sweep:0,
    chain:0,best:0,chainTime:0,fullShots:0,shake:0,flash:0,notice:0,message:'',pulse:1.6,zap:0};
  for(let j=0;j<8;j++)spawn(w,'grey',point(p,j*tau/8,139+22*(j%3)));
  spawn(w,'gold',{x:22,y:-260});
@@ -311,7 +311,7 @@ function moveMouse(w,m){
 }
 function draft(w){
  const pool=cards.filter(c=>w.skills[c.id]<3);
- if(!pool.length){w.phase='play';return}
+ if(!pool.length)return;
  w.options=[];
  // A random utility pick, plus a reliable path to the snow / blade fusion.
  while(w.options.length<3&&pool.length){
@@ -320,16 +320,18 @@ function draft(w){
    const index=fixed>=0?fixed:Math.floor(rng(w)*pool.length);
    w.options.push(pool.splice(index,1)[0]);
  }
- w.phase='draft';w.events.push(['sparkle']);
+ if(!w.auto)w.events.push(['sparkle']);
 }
 function choose(w,i){
- if(w.phase!=='draft'||!w.options[i])return false;
+ if(w.phase!=='play'||!w.options[i])return false;
  const before=fused(w),id=w.options[i].id;
- w.xp-=need(w);w.level++;w.skills[id]++;w.phase='play';w.p.inv=Math.max(w.p.inv,.6);
+ w.xp-=need(w);w.level++;w.skills[id]++;
+ w.upgrade=w.options[i].name+' Lv.'+w.skills[id];w.upgradeUntil=w.time+1.6;
+ w.options=[];w.p.inv=Math.max(w.p.inv,.6);
  if(id==='milk'){w.max++;w.hp=Math.min(w.max,w.hp+2);w.p.inv=2;}
  if(!before&&fused(w)){note(w,'融合 · 暴雪轮！满球携带五枚镖');w.charge=1;w.cool=0;}
  w.events.push(['evolve']);
- if(w.xp>=need(w))draft(w);
+
  return true;
 }
 function step(w,input={}){
@@ -356,7 +358,14 @@ function step(w,input={}){
  else if(w.bosses>=2&&!w.endless)w.phase='won';
  else if(w.xp>=need(w)){
    if(w.level>cards.length*3){w.xp-=need(w);w.level++;w.hp=Math.min(w.max,w.hp+1);w.score+=250;}
-   else draft(w);
+   else{
+     if(!w.options.length)draft(w);
+     if(w.auto){
+       const priority=['blade','snow','pulse','spin','spark','milk','bounce','shards'];
+       const id=priority.find(k=>w.options.some(c=>c.id===k)&&(!['blade','snow'].includes(k)||w.skills[k]<2));
+       choose(w,Math.max(0,w.options.findIndex(c=>c.id===id)));
+     }
+   }
  }
 }
 function advance(w){

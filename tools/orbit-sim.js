@@ -5,11 +5,6 @@ function run(seed,skin='orange',mode='roll',inspect=()=>{}){
  let t=0;
  for(let j=0;j<120*60;j++){
    inspect(w);
-   if(w.phase==='draft'){
-     const priority=['blade','snow','pulse','spin','spark','milk','bounce','shards'];
-     const id=priority.find(k=>w.options.some(c=>k===c.id)&&(!['blade','snow'].includes(k)||w.skills[k]<2));
-     R.choose(w,Math.max(0,w.options.findIndex(c=>c.id===id)));continue;
-   }
    if(w.phase!=='play')break;
    const a=w.time*.95;
    const target=R.point(R.origin,a,167),d=R.angle(w.p,target);

@@ -37,6 +37,7 @@ function act(id){
  }
  if(id==='start'||(id==='other'&&ui.offline)){
    ui.w=R.create(ui.skin,Math.floor(Math.random()*4294967296));
+   ui.w.auto=read('upgrade','auto')==='auto';
    ui.w.endless=id==='other';ui.scene='game';A.setNight(false);A.setIntensity(1);
  }else if(['other','help'].includes(id))ui.scene=id;
  else if(['hunt','rescue','guard'].includes(id)&&!ui.offline){
@@ -45,8 +46,11 @@ function act(id){
  else if(id==='pause'&&playing())ui.scene='pause';
  else if(id==='resume')ui.scene='game';
  else if(id==='more')R.advance(ui.w);
- else if(id.startsWith('pick')&&ui.w?.phase==='draft'){
-   R.choose(ui.w,Number(id[4]));lock=performance.now()+150;
+ else if(id==='upgrade'&&ui.scene==='pause'){
+   ui.w.auto=!ui.w.auto;save('upgrade',ui.w.auto?'auto':'manual');return;
+ }else if(id.startsWith('pick')){
+   if(playing()&&R.choose(ui.w,Number(id[4])))lock=performance.now()+150;
+   return;
  }
  reset();A.setMuffle(!playing());
 }
@@ -99,7 +103,7 @@ window.addEventListener('keydown',e=>{
    if(playing())act('pause');else if(ui.scene==='pause')act('resume');else if(['other','help'].includes(ui.scene))act('menu');
    return;
  }
- if(ui.scene==='game'&&ui.w.phase==='draft'&&/^Digit[123]$/.test(e.code)&&!e.repeat){
+ if(playing()&&ui.w.options.length&&/^Digit[123]$/.test(e.code)&&!e.repeat){
    act('pick'+(Number(e.code.slice(-1))-1));return;
  }
  if(!playing())return;
@@ -132,7 +136,7 @@ function frame(now){
    if(!playing()){
      lock=performance.now()+180;
      reset();A.setMuffle(true);record();
-     get('announce').textContent=w.phase==='draft'?'选择一项技能':'得分 '+w.score;
+     get('announce').textContent='得分 '+w.score;
    }
  }
  if(dirty||ui.scene==='menu'){syncButtons(S.draw(c,art,ui,W,V));dirty=false;}
