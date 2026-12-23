@@ -159,7 +159,10 @@ test('Outer and inner blades throw in opposite directions', () => {
   R.step(w);
   assert.ok(inner.vy<0 && outer.vy>0);
   assert.equal(w.tumbles.length,2);
-  for(let i=0;i<20;i++) R.step(w);
+  for(let i=0;i<6;i++) R.step(w);
+  assert.ok(outer.z>10 && inner.z>10);
+  for(let i=0;i<26;i++) R.step(w);
+  assert.equal(outer.z,0);
   assert.equal(w.tumbles.length,0);
   assert.equal(w.kills,2);
 });
@@ -208,4 +211,92 @@ test('Overlapping stationary mice separate without impact damage', () => {
   R.step(w);
   assert.ok(R.dist(...pair)>=30);
   assert.ok(pair.every(m=>m.hp===m.max));
+});
+
+test('Pushing at the rail keeps the entire ball inside and reversing rolls around the cat', () => {
+  const w=empty();
+  for(let i=0;i<200;i++){
+    R.step(w,{x:1});
+    assert.ok(R.dist(R.nose(w),R.origin)+R.reach(w)<=R.R+.001);
+  }
+  assert.ok(Math.abs(R.nose(w).x+R.reach(w)-R.R)<.1);
+  for(let i=0;i<18;i++){
+    const q=R.nose(w);
+    R.step(w,{x:-1});
+    assert.ok(R.dist(q,R.nose(w))<24);
+  }
+  assert.ok(R.nose(w).x<w.p.x);
+});
+
+test('Direct hits keep bodies separate, mirror-image glancing hits deflect in opposite directions', () => {
+  for(const y of [0,-36,36]){
+    const w=empty();
+    w.charge=1;
+    const target=R.spawn(w,'armor',{x:250,y});
+    target.hp=100;
+    R.fire(w,0);
+    const b=w.balls[0];
+    for(let i=0;i<16;i++){
+      R.step(w);
+      assert.ok(R.dist(b,target)>=target.r+b.r-.01);
+    }
+    assert.ok(target.vx>0);
+    if(y)assert.ok(Math.sign(target.vy)===Math.sign(y) && b.vy*y<0);
+  }
+});
+
+test('A line of heavy targets wedged against the rail cannot swallow a full ball', () => {
+  const w=empty();
+  w.charge=1;
+  for(let i=0;i<5;i++) R.spawn(w,'armor',{x:205+47*i,y:0}).hp=100;
+  R.fire(w,0);
+  for(let i=0;i<100;i++){
+    R.step(w);
+    for(const m of w.mobs){
+      assert.ok(Math.hypot(m.x,m.y)+m.r<=R.R+.001);
+      for(const b of w.balls)assert.ok(R.dist(b,m)>=b.r+m.r-1);
+    }
+  }
+});
+
+test('A frozen target shatters on a hard bank and takes one ice bonus', () => {
+  const w=empty();
+  const m=R.spawn(w,'armor',{x:R.R-23,y:0});
+  m.freeze=1;m.vx=380;
+  R.step(w);
+  assert.equal(m.hp,m.max-4);
+  assert.equal(m.freeze,0);
+  assert.equal(w.fx.filter(f=>f.type==='crystal').length,1);
+  assert.ok(m.vx<0 && m.stagger>0);
+});
+
+test('Aiming guide accounts for inherited lateral drift and reflected angle', () => {
+  const w=empty();
+  w.p.x=293;w.p.a=.31;w.p.vy=176;w.charge=1;
+  const guide=R.guide(w);
+  R.fire(w);
+  const b=w.balls[0];
+  assert.equal(b.a,guide.a);
+  for(let i=0;i<16 && b.bounce>0;i++)R.step(w);
+  assert.equal(b.bounce,0);
+  assert.ok(Math.abs(b.a-guide.reflected)<.035);
+});
+
+test('Inner orbit is continuous at a full revolution', () => {
+  const w=empty();
+  w.rotation=Math.PI*2-.01;w.skills.blade=3;
+  const before=R.blades(w).at(-1);
+  R.step(w);
+  assert.ok(R.dist(before,R.blades(w).at(-1))<6);
+});
+
+test('Tap aim starts at the actual ball and compensates for sideways momentum', () => {
+  const w=empty();
+  for(let i=0;i<20;i++)R.step(w,{x:1});
+  const q=R.nose(w),target={x:w.p.x,y:-143};
+  assert.ok(w.p.vx>160);
+  R.fire(w,R.angle(w.p,target),target);
+  const b=w.balls[0];
+  assert.ok(R.dist(q,b)<.001);
+  assert.ok(Math.abs(R.angle(b,target)-b.a)<.001);
 });

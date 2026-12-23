@@ -133,6 +133,19 @@
     calico: { f: 300, type: "sawtooth", f2: 1200 }, blue: { f: 150, type: "sine", f2: 300, noise: 800, long: 1 }, siamese: { f: 784, type: "sine", f2: 0 }
   };
   var sfx = {
+    impact: function (kind, energy) {
+      var blade = kind === "blade", rail = kind === "wall";
+      if (!canPlay(blade ? "slice" : "bump", 3, blade ? 0.095 : 0.085)) return;
+      var t = now(), gain = 0.055 + energy * 0.095;
+      if (blade) {
+        noise(sfxBus, t, 0.076, gain * 0.64, 3900, "bandpass");
+        tone(sfxBus, t, 1450, 0.074, "sine", gain * 0.46, 620, 0.002);
+      } else {
+        tone(sfxBus, t, rail ? 290 : 181, 0.13, "triangle", gain * 1.32, rail ? 86 : 47, 0.003);
+        noise(sfxBus, t, 0.084, gain * 0.69, 1860, "lowpass");
+        if (rail) tone(sfxBus, t + 0.012, 1750, 0.096, "sine", gain * 0.4, 1450);
+      }
+    },
     relay: function (streak, violet) {
       if (!canPlay("relay", 4, 0.08)) return;
       var t = now(), f = N([72, 76, 79][(streak - 1) % 3] + (violet ? 5 : 0));

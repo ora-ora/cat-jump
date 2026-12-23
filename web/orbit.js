@@ -21,9 +21,9 @@ function resize(){
 function record(){
  if(ui.w&&ui.w.score>ui.best){ui.best=ui.w.score;save('best',ui.best);}
 }
-function shoot(a){
+function shoot(a,target){
  if(!playing()||ui.w.cool>0)return;
- shot={a};
+ shot={a,target};
 }
 function act(id){
  if(id==='fire'){shoot();return}
@@ -90,7 +90,10 @@ canvas.addEventListener('pointerup',e=>{
  steer(e);
  const s=ui.stick,p=ui.w.p,{ox,oy,k}=ui.camera;
  if(s.moved)shoot(Math.hypot(s.dx,s.dy)>.08?Math.atan2(s.dy,s.dx):p.a);
- else shoot(Math.atan2(s.y-oy-p.y*k,s.x-ox-p.x*k));
+ else{
+   const target={x:(s.x-ox)/k,y:(s.y-oy)/k};
+   shoot(R.angle(p,target),target);
+ }
  ui.stick=null;
 });
 for(const ev of ['pointercancel','lostpointercapture'])canvas.addEventListener(ev,e=>{
@@ -122,7 +125,7 @@ function tick(){
  const x=stick?.moved?stick.dx:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft');
  const y=stick?.moved?stick.dy:down('KeyS','ArrowDown')-down('KeyW','ArrowUp');
  const w=ui.w;
- R.step(w,{x,y,fire:!!shot,aim:shot?.a});
+ R.step(w,{x,y,fire:!!shot,aim:shot?.a,target:shot?.target});
  shot=null;
 }
 function frame(now){

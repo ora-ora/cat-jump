@@ -102,35 +102,95 @@ function backdrop(canvas){
 }
 function drawMouse(c,art,w,m){
  const king=m.kind==='king',armor=m.kind==='armor',golden=m.kind==='gold';
- const h=king?82:armor?48:36;
- const x=m.x,y=m.y+9;
- oval(c,x,y+4,h*.61,h*.25,'#2b679e40');
- if(m.flash>0)c.globalAlpha=.6;
+ const h=king?84:armor?47:36;
+ const fade=m.hp<=0?Math.min(1,m.left/.12):1;
+ const air=m.z;
+ const fast=m.vx*m.vx+m.vy*m.vy>190*190;
+ const run=m.state==='walk'&&m.hp>0&&m.freeze<=0&&m.stagger<=0;
+ const cy=m.y-air-(king?10:3)-(run?Math.abs(Math.sin(w.time*14+m.id))*2.5:0);
+ c.save();
+ c.globalAlpha=fade;
+ const shadow=h*.5/(1+air*.016);
+ oval(c,m.x,m.y+h*.35,shadow,shadow*.34,'#18396946');
+ if(fast){
+   const dx=m.x-m.x0,dy=m.y-m.y0;
+   for(const side of [-1,1]){
+     const x=m.x-side*dy*.84,y=cy+side*dx*.84;
+     path(c,[[x-dx*5,y-dy*5],[x,y]],null,'#ffffffc2',2.7);
+   }
+ }
+ c.translate(m.x,cy);
+ if(m.squash>.02){
+   const v=m.squash*.22;
+   c.rotate(m.axis);c.scale(1-v,1+v*.8);c.rotate(-m.axis);
+ }
+ c.rotate(m.tilt);
+ if(m.flash>.04)c.globalAlpha*=.69;
  sprite(c,art,king?'m_brown_front':'m_'+(armor?'brown':golden?'gold':'grey')+'_side',
-   x,y-(m.freeze>0?0:Math.abs(Math.sin(w.time*14+m.id))*3),h,Math.cos(m.a)<0);
- c.globalAlpha=1;
+   0,h*.5,h,Math.cos(m.a)<0);
+ c.globalAlpha=fade;
  if(king){
-   path(c,[[x-21,y-78],[x-27,y-101],[x-9,y-90],[x,y-108],[x+9,y-90],[x+27,y-101],[x+21,y-78]],gold,ink,3);
-   star(c,x,y-87,6,pink);
-   if(m.state==='stun')for(let i=0;i<3;i++)star(c,x+Math.cos(w.time*6+i*2.1)*51,y-74+Math.sin(w.time*6+i*2.1)*14,10,gold,ink,5);
+   path(c,[[-21,-35],[-27,-58],[-9,-47],[0,-65],[9,-47],[27,-58],[21,-35]],gold,ink,3);
+   star(c,0,-44,6,pink);
+   if(m.state==='stun')for(let i=0;i<3;i++)star(c,Math.cos(w.time*6+i*2.1)*51,-31+Math.sin(w.time*6+i*2.1)*14,10,gold,ink,5);
  }else if(armor){
-   icon(c,'shield',x,y-44,11,ink);icon(c,'shield',x,y-44,8,'#9aaffb');
- }else if(golden)star(c,x,y-40,7,gold,ink);
- if(m.freeze>0){oval(c,x,y-13,h*.79,h*.66,'#5edffd66','#faffff',2);flake(c,x,y-16,14,white)}
+   icon(c,'shield',0,-19,11,ink);icon(c,'shield',0,-19,8,'#9aaffb');
+ }else if(golden)star(c,0,-22,7,gold,ink);
+ if(m.freeze>0){
+   c.scale(h/40,h/40);
+   path(c,[[-24,-11],[-10,-22],[14,-22],[24,-8],[22,13],[9,22],[-15,20],[-24,9]],'#5edfff77','#2366aa',2);
+   path(c,[[-22,-10],[-10,-20],[13,-20],[21,-8],[19,12]],null,'#efffff',3);
+   path(c,[[-23,6],[-2,-20],[9,-20],[-17,14]],'#ffffff5e');
+   path(c,[[-20,12],[8,13],[19,5],[19,12],[9,20],[-14,18]],'#157ac990');
+   flake(c,13,9,9,white);
+ }
+ c.restore();
+}
+function strike(c,f,u){
+ const age=1-u,blade=f.kind==='blade';
+ const size=.62+f.power*.73;
+ c.save();c.translate(f.x,f.y);c.rotate(f.a);c.scale(size,size);
+ if(blade){
+   c.beginPath();c.moveTo(-24,17);c.quadraticCurveTo(-1,-23,39,-12);
+   c.quadraticCurveTo(-1,-12,-24,17);fill(c,'#fff4be','#e77b23',1.5);
+ }
+ for(let i=-2;i<=2;i++){
+   const a=i*.59,d=(i%2===0?42:57)*age;
+   const x=Math.cos(a),y=Math.sin(a),r=3.3*u;
+   const p=20*u;
+   path(c,[[x*d-y*r,y*d+x*r],[x*(d+p),y*(d+p)],[x*d+y*r,y*d-x*r]],
+     '#fffefa',blade?'#e47922':'#45b7dc',1.4);
+ }
+ if(u>.35){
+   star(c,0,0,22*u,white,blade?'#f28f23':'#34aee8',4);
+ }
+ c.restore();
+}
+function shards(c,f,u){
+ for(let j=0;j<7;j++){
+   const a=j*tau/7+f.a;
+   const q=R.point(f,a,(1-u)*(44+j%3*9));
+   const h=32*u*(1-u)*3;
+   c.save();c.translate(q.x,q.y-h);c.rotate(a+u*4);
+   path(c,[[-6*u,-4*u],[3*u,-8*u],[9*u,6*u],[-5*u,4*u]],'#cbf7ff','#408dc7',1.6);
+   path(c,[[-5*u,-3*u],[2*u,-7*u],[7*u,4*u]],null,white,2);
+   c.restore();
+ }
 }
 function arena(c,art,ui,W,V){
  const w=ui.w,p=w.p,t=w.time;
- const k=Math.min(W/592,V/550,1.19);
+ const k=Math.min(W/546,V/540,1.22);
  const cx=Math.max(0,Math.min(1,(760-W/k*.5)/420))*p.x;
  const cy=Math.max(0,Math.min(1,(760-V/k*.56)/420))*p.y;
  const ox=W/2-cx*k,oy=V*.51-cy*k;
  ui.camera={ox,oy,k};
  c.fillStyle='#c7ecff';c.fillRect(0,0,W,V);
- c.save();c.translate(ox+w.shake*Math.cos(t*171),oy+w.shake*Math.sin(t*140));c.scale(k,k);
+ const kick=-w.shake*Math.cos((t-w.kickTime)*54);
+ c.save();c.translate(ox+kick*Math.cos(w.kickDir),oy+kick*Math.sin(w.kickDir));c.scale(k,k);
  c.drawImage(art.rink,-800,-800);
  c.save();c.lineCap='round';
  for(const h of w.tracks){
-   c.globalAlpha=.31*(1-(t-h.time)/.55);
+   c.globalAlpha=.18*(1-(t-h.time)/.55);
    path(c,[[h.x,h.y],[h.tx,h.ty]],null,h.width===13?'#518ebe':'#ffffff',h.width);
  }
  c.restore();
@@ -140,45 +200,52 @@ function arena(c,art,ui,W,V){
    path(c,[[m.x,m.y],[q.x,q.y]],null,'#f03d616d',m===w.boss?69:35);
    c.setLineDash([10,9]);path(c,[[m.x,m.y],[q.x,q.y]],null,'#fffbdb',4);c.setLineDash([]);
  }
- for(const m of w.tumbles){
-   const u=m.left/.26,h=m.kind==='armor'?48:36;
-   c.save();c.globalAlpha=Math.min(1,u*2);
-   oval(c,m.x,m.y,h*.46,h*.18,'#2b679e40');
-   c.translate(m.x,m.y-h*.43-86*u*(1-u));
-   c.rotate((1-u)*tau*(m.vx<0?-1:1));
-   sprite(c,art,'m_'+(m.kind==='armor'?'brown':m.kind)+'_side',0,h/2,h,m.vx<0);
-   c.restore();
- }
- for(const m of w.mobs){
-   if(m.vx*m.vx+m.vy*m.vy>12000)
-     path(c,[[m.x-m.vx*.12,m.y-m.vy*.12],[m.x,m.y]],null,'#ffffffaa',6);
-   drawMouse(c,art,w,m);
- }
+ for(const m of w.mobs)drawMouse(c,art,w,m);
  const heavy=w.charge===1;
- const radius=83+109*Math.sin(Math.PI*w.sweep/.92);
- oval(c,p.x,p.y,radius,radius,w.sweep?'#fff29e42':'#fff2',w.sweep?'#ffed69':'#ffffffdc',3);
+ c.save();c.lineCap='round';
+ for(const trail of w.trails){
+   const heat=w.sweep>0;
+   if(trail.length<2)continue;
+   c.beginPath();
+   for(const q of trail)c.lineTo(q.x,q.y);
+   fill(c,null,heat?'#ff9f4477':'#2471ba55',10);
+   fill(c,null,heat?'#fff2ac':'#ffffffde',4);
+ }
+ c.restore();
  if(!w.cool){
-   const q=R.nose(w),a=p.a;
-   const tip=R.point(q,a,R.reach(w)+51);
-   path(c,[[q.x,q.y],[tip.x,tip.y]],null,'#2351908c',8);
-   path(c,[[q.x,q.y],[tip.x,tip.y]],null,heavy?gold:white,4);
-   c.save();c.translate(tip.x,tip.y);c.rotate(a);path(c,[[-8,-10],[5,0],[-8,10]],null,ink,6);
+   const {q,a,range,edge,reflected}=R.guide(w);
+   const bank=range<R.reach(w)+55;
+   const arrow=bank?reflected:a;
+   const tip=R.point(bank?edge:q,arrow,R.reach(w)+45);
+   const line=[[q.x,q.y]];
+   if(bank)line.push([edge.x,edge.y]);
+   line.push([tip.x,tip.y]);
+   path(c,line,null,'#235190a0',8);
+   path(c,line,null,heavy?gold:white,4);
+   if(heavy){
+     for(let d=R.reach(w)+68;d<=195;d+=19){
+       const pos=d<range?R.point(q,a,d):R.point(edge,reflected,d-range);
+       oval(c,pos.x,pos.y,3.3,3.3,gold,ink,1.3);
+     }
+   }
+   c.save();c.translate(tip.x,tip.y);c.rotate(arrow);path(c,[[-8,-10],[5,0],[-8,10]],null,ink,6);
    path(c,[[-8,-10],[5,0],[-8,10]],null,heavy?gold:white,3);c.restore();
-   ball(c,q.x,q.y,R.reach(w),w.roll,heavy,p.a);
+   ball(c,q.x,q.y,R.reach(w),w.roll,heavy,w.heading??p.a);
  }
  for(const b of w.balls){
-   const q=R.point(b,b.a,-b.r*1.9);
-   path(c,[[b.x,b.y],[q.x,q.y]],null,'#fff9',b.r*1.25);
+   c.beginPath();
+   for(const q of b.trail)c.lineTo(q.x,q.y);
+   fill(c,null,'#fff9',b.r*.79);
    ball(c,b.x,b.y,b.r,b.spin,b.full,b.a);
    for(const f of R.riders(w,b))blade(c,f.x,f.y,13,b.spin,true);
  }
  for(const f of w.shots)flake(c,f.x,f.y,9,blue);
  if(p.inv)oval(c,p.x,p.y-7,41,42,'#faffff44',white,3);
- cat(c,art,p,w.skin,64,t);
+ c.save();c.translate(p.x,p.y+7);c.rotate(p.vx*.00045);
+ c.translate(-p.x,-p.y);cat(c,art,p,w.skin,64,t);c.restore();
+ for(const m of w.tumbles)drawMouse(c,art,w,m);
  for(const b of R.blades(w)){
-   const a=R.angle(p,b),r=R.dist(p,b);
-   c.beginPath();c.arc(p.x,p.y,r,a-(b.inner?0:.55),a+(b.inner?.55:0));fill(c,null,'#fff9',7);
-   blade(c,b.x,b.y,b.inner?13:18,t*9,w.sweep>0);
+   blade(c,b.x,b.y,b.inner?13:18,(b.inner?-1:1)*t*11,w.sweep>0);
  }
  for(const f of w.fx){
    const u=f.left/f.life; c.globalAlpha=Math.min(1,u*2);
@@ -194,7 +261,9 @@ function arena(c,art,ui,W,V){
    }
    if(f.type==='ring')oval(c,f.x,f.y,f.r*(1-u*u),f.r*(1-u*u),'#fff3',f.color,6*u);
    if(f.type==='arc')path(c,[[f.x,f.y],[(f.x+f.tx)*.5+15,(f.y+f.ty)*.5-12],[f.tx,f.ty]],null,blue,5);
-   if(f.type==='cut')star(c,f.x,f.y,25*u,f.color,'#ff9221');
+   if(f.type==='strike')strike(c,f,u);
+   if(f.type==='crystal')shards(c,f,u);
+   if(f.type==='dust')oval(c,f.x,f.y+6,27*(1-u),10*(1-u),null,white,3*u);
    if(f.type==='word')label(c,f.text,f.x,f.y-62-32*(1-u),22,gold,184,ink);
    if(f.type==='burst')for(let j=0;j<6;j++){
      const q=R.point(f,j*tau/6,12+32*(1-u));star(c,q.x,q.y,8*u,f.color);
